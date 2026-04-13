@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hourglass Timer</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      background: #f5f3ff;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: Georgia, serif;
+      gap: 32px;
+    }
+
+    canvas#hg { display: block; }
+
+    .controls {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      width: 280px;
+    }
+
+    .time-display {
+      font-size: 2.4rem;
+      font-weight: bold;
+      color: #3d2e6b;
+      letter-spacing: 0.08em;
+      font-family: Georgia, serif;
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .slider-label {
+      font-size: 0.65rem;
+      letter-spacing: 0.18em;
+      color: #9b8ec4;
+      text-transform: uppercase;
+      width: 32px;
+      text-align: right;
+    }
+
+    .slider-val {
+      font-size: 0.65rem;
+      color: #9b8ec4;
+      width: 28px;
+    }
+
+    input[type=range] {
+      -webkit-appearance: none;
+      flex: 1;
+      height: 2px;
+      background: #c4b8e8;
+      border-radius: 2px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: #7c5cbf;
+      cursor: pointer;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 4px;
+    }
+
+    button {
+      font-family: Georgia, serif;
+      font-size: 0.62rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      padding: 9px 20px;
+      border: 1px solid #c4b8e8;
+      background: transparent;
+      color: #6b4faa;
+      cursor: pointer;
+      border-radius: 2px;
+      transition: all .2s;
+    }
+
+    button:hover {
+      background: #ede8ff;
+      border-color: #7c5cbf;
+    }
+
+    .status {
+      font-size: 0.6rem;
+      letter-spacing: 0.3em;
+      color: #b0a0d8;
+      text-transform: uppercase;
+      height: 14px;
+    }
+
+    .status.done {
+      color: #5a3fa0;
+      animation: pulse 1s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1 }
+      50% { opacity: .3 }
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="canvas-wrap">
+    <canvas id="hg" width="320" height="400"></canvas>
+  </div>
+
+  <div class="controls">
+    <div class="time-display" id="disp">00:00:30</div>
+
+    <div class="slider-row">
+      <span class="slider-label">hr</span>
+      <input type="range" id="sl-hr" min="0" max="23" value="0">
+      <span class="slider-val" id="vl-hr">0</span>
+    </div>
+    <div class="slider-row">
+      <span class="slider-label">min</span>
+      <input type="range" id="sl-min" min="0" max="59" value="0">
+      <span class="slider-val" id="vl-min">0</span>
+    </div>
+    <div class="slider-row">
+      <span class="slider-label">sec</span>
+      <input type="range" id="sl-sec" min="0" max="59" value="30">
+      <span class="slider-val" id="vl-sec">30</span>
+    </div>
+
+    <div class="btn-row">
+      <button id="btn-start">Start</button>
+      <button id="btn-pause">Pause</button>
+      <button id="btn-reset">Reset</button>
+    </div>
+    <div class="status" id="status"></div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('hg');
+    const ctx = canvas.getContext('2d');
+    const W = 320, H = 400, CX = 160;
+
+    const GT = 42, GB = 358, GM = 200;
+    const GHW = 108, NHW = 13;
+
+    function hwTop(y) { const t = (y - GT) / (GM - GT); return GHW - (GHW - NHW) * t; }
+    function hwBot(y) { const t = (y - GM) / (GB - GM); return NHW + (GHW - NHW) * t; }
+
+    function drawCap(y, h, top) {
+      ctx.save();
+      const g = ctx.createLinearGradient(0, y, 0, y + h);
+      if (top) { g.addColorStop(0, '#3F3769'); g.addColorStop(0.5, '#3F3769'); g.addColorStop(1, '#3F3769'); }
+      else { g.addColorStop(0, '#3F3769'); g.addColorStop(0.5, '#3F3769'); g.addColorStop(1, '#3F3769'); }
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.roundRect(CX - 118, y, 236, h, [7]); ctx.fill();
+      ctx.strokeStyle = 'rgba(100,80,40,0.15)'; ctx.lineWidth = 0.8;
+      for (let i = 0; i < 4; i++) { const gy = y + 4 + i * (h / 5); ctx.beginPath(); ctx.moveTo(CX - 108, gy); ctx.bezierCurveTo(CX - 30, gy + .8, CX + 30, gy - .8, CX + 108, gy); ctx.stroke(); }
+      ctx.strokeStyle = '#111'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.roundRect(CX - 118, y + .5, 236, h - 1, [7]);
+      ctx.restore();
+    }
+
+    function drawGlassBg() {
+      ctx.save();
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      ctx.beginPath(); ctx.moveTo(CX - GHW, GT); ctx.lineTo(CX - NHW, GM); ctx.lineTo(CX + NHW, GM); ctx.lineTo(CX + GHW, GT); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(CX - NHW, GM); ctx.lineTo(CX - GHW, GB); ctx.lineTo(CX + GHW, GB); ctx.lineTo(CX + NHW, GM); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+
+    function drawSandTop(progress) {
+      if (progress >= 1) return;
+      ctx.save();
+      ctx.beginPath(); ctx.moveTo(CX - GHW, GT); ctx.lineTo(CX - NHW, GM); ctx.lineTo(CX + NHW, GM); ctx.lineTo(CX + GHW, GT); ctx.closePath(); ctx.clip();
+      const yFill = GT + (GM - GT) * progress;
+      const hw = hwTop(yFill);
+      const amp = (1 - progress) * 8;
+      const sg = ctx.createLinearGradient(CX, yFill, CX, GM);
+      sg.addColorStop(0, '#E8DEFF'); sg.addColorStop(0.6, '#d0c4f5'); sg.addColorStop(1, '#b8a8e8');
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.moveTo(CX - hw, yFill); ctx.bezierCurveTo(CX - hw * .5, yFill - amp, CX + hw * .5, yFill + amp * .7, CX + hw, yFill);
+      ctx.lineTo(CX + NHW, GM); ctx.lineTo(CX - NHW, GM); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(CX - hw + 12, yFill - amp * .15); ctx.bezierCurveTo(CX - hw * .3, yFill - amp * .85, CX + hw * .2, yFill + amp * .35, CX + hw * .65, yFill - amp * .1); ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawSandBot(progress) {
+      if (progress <= 0) return;
+      ctx.save();
+      ctx.beginPath(); ctx.moveTo(CX - NHW, GM); ctx.lineTo(CX - GHW, GB); ctx.lineTo(CX + GHW, GB); ctx.lineTo(CX + NHW, GM); ctx.closePath(); ctx.clip();
+      const yFill = GB - (GB - GM) * progress;
+      const hw = hwBot(yFill);
+      const amp = progress * 7;
+      const sg = ctx.createLinearGradient(CX, yFill, CX, GB);
+      sg.addColorStop(0, '#E8DEFF'); sg.addColorStop(0.5, '#d0c4f5'); sg.addColorStop(1, '#b8a8e8');
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.moveTo(CX - hw, yFill); ctx.bezierCurveTo(CX - hw * .5, yFill - amp * .3, CX + hw * .5, yFill + amp * .8, CX + hw, yFill);
+      ctx.lineTo(CX + GHW, GB); ctx.lineTo(CX - GHW, GB); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(CX - hw * .7, yFill + amp * .05); ctx.bezierCurveTo(CX - hw * .2, yFill - amp * .5, CX + hw * .3, yFill + amp * .25, CX + hw * .8, yFill - amp * .2); ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawGlassOutline() {
+      ctx.save();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(CX - GHW, GT); ctx.lineTo(CX - NHW, GM); ctx.lineTo(CX + NHW, GM); ctx.lineTo(CX + GHW, GT); ctx.closePath(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(CX - NHW, GM); ctx.lineTo(CX - GHW, GB); ctx.lineTo(CX + GHW, GB); ctx.lineTo(CX + NHW, GM); ctx.closePath(); ctx.stroke();
+      ctx.restore();
+    }
+
+    let dropT = 0;
+    function drawDrop(isRunning) {
+      if (!isRunning) return;
+      dropT = (dropT + 0.045) % 1;
+      const y = GM + dropT * 20;
+      const alpha = dropT < 0.5 ? dropT * 2 : (1 - dropT) * 2;
+      ctx.save(); ctx.globalAlpha = alpha * 0.85;
+      ctx.fillStyle = '#c4b0f0'; ctx.strokeStyle = '#111'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.ellipse(CX, y, 3, 4 - dropT * 2, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+
+    function render() {
+      ctx.clearRect(0, 0, W, H);
+      const prog = started ? 1 - (remain / total) : 0;
+      drawGlassBg();
+      drawSandTop(prog); drawSandBot(prog);
+      drawGlassOutline();
+      drawDrop(running);
+      drawCap(20, 22, true); drawCap(358, 22, false);
+    }
+
+    const slHr = document.getElementById('sl-hr');
+    const slMin = document.getElementById('sl-min'), slSec = document.getElementById('sl-sec');
+    const vlHr = document.getElementById('vl-hr');
+    const vlMin = document.getElementById('vl-min'), vlSec = document.getElementById('vl-sec');
+    const disp = document.getElementById('disp'), stat = document.getElementById('status');
+    let total = 30, remain = 30, running = false, started = false, iv = null;
+
+    function fmt(s) {
+      const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), ss = s % 60;
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
+    }
+    function getSet() { return parseInt(slHr.value) * 3600 + parseInt(slMin.value) * 60 + parseInt(slSec.value); }
+
+    function tick() { remain--; disp.textContent = fmt(remain); if (remain <= 0) { clearInterval(iv); running = false; stat.textContent = "time's up"; stat.className = 'status done'; } }
+
+    slHr.addEventListener('input', () => { vlHr.textContent = slHr.value; if (!running && !started) { total = getSet(); remain = total; disp.textContent = fmt(remain); } });
+    slMin.addEventListener('input', () => { vlMin.textContent = slMin.value; if (!running && !started) { total = getSet(); remain = total; disp.textContent = fmt(remain); } });
+    slSec.addEventListener('input', () => { vlSec.textContent = slSec.value; if (!running && !started) { total = getSet(); remain = total; disp.textContent = fmt(remain); } });
+
+    document.getElementById('btn-start').addEventListener('click', () => {
+      if (running) return; total = getSet(); if (!started) remain = total; if (remain <= 0) { remain = total; started = false; } if (total <= 0) return;
+      started = true; running = true; stat.textContent = 'running'; stat.className = 'status'; iv = setInterval(tick, 1000);
+    });
+    document.getElementById('btn-pause').addEventListener('click', () => { if (!running) return; running = false; clearInterval(iv); stat.textContent = 'paused'; });
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      running = false; started = false; clearInterval(iv); total = getSet(); remain = total;
+      disp.textContent = fmt(remain); stat.textContent = ''; stat.className = 'status';
+    });
+
+    (function loop() { render(); requestAnimationFrame(loop); })();
+  </script>
+</body>
+
+</html>
